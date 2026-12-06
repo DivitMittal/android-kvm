@@ -20,6 +20,7 @@ pub struct Config {
   pub keep_awake_while_connected: bool,
   pub power_on_on_connect: bool,
   pub adb_binary: String,
+  pub network_address: Option<String>,
   pub android_width: Option<i32>,
   pub android_height: Option<i32>,
   pub scrcpy_server_path: Option<String>,
@@ -39,6 +40,7 @@ impl Default for Config {
       keep_awake_while_connected: true,
       power_on_on_connect: false,
       adb_binary: "adb".to_string(),
+      network_address: None,
       android_width: None,
       android_height: None,
       scrcpy_server_path: None,
@@ -81,6 +83,9 @@ impl Config {
     if self.adb_binary.is_empty() {
       bail!("adb-binary must not be empty");
     }
+    if let Some(address) = &self.network_address {
+      validate_network_address(address)?;
+    }
     if self.scrcpy.binary.is_empty() {
       bail!("scrcpy.binary must not be empty");
     }
@@ -107,10 +112,37 @@ impl Config {
 
     Ok(())
   }
+
+  /// The adb/scrcpy `-s`/`--serial` value to target: an explicit serial
+  /// takes precedence, falling back to the network address once connected.
+  pub fn effective_serial(&self) -> Option<&str> {
+    self
+      .scrcpy
+      .serial
+      .as_deref()
+      .or(self.network_address.as_deref())
+  }
 }
 
 fn default_config_path() -> Option<PathBuf> {
   dirs::config_dir().map(|dir| dir.join("android-kvm/config.toml"))
+}
+
+fn validate_network_address(address: &str) -> Result<()> {
+  let (host, port) = address
+    .rsplit_once(':')
+    .with_context(|| format!("network-address {address:?} must be in host:port form"))?;
+  if host.is_empty() {
+    bail!("network-address {address:?} must have a non-empty host");
+  }
+  let port: u16 = port
+    .parse()
+    .with_context(|| format!("network-address {address:?} has an invalid port"))?;
+  if port == 0 {
+    bail!("network-address {address:?} port must be greater than 0");
+  }
+
+  Ok(())
 }
 
 #[cfg(test)]
@@ -166,6 +198,57 @@ power-on-on-connect = true
     };
 
     assert!(config.validate().is_err());
+  }
+
+  #[test]
+  fn accepts_host_port_network_address() {
+    let config = Config {
+      network_address: Some("192.168.1.23:5555".to_string()),
+      ..Config::default()
+    };
+
+    assert!(config.validate().is_ok());
+  }
+
+  #[test]
+  fn rejects_network_address_without_port() {
+    let config = Config {
+      network_address: Some("192.168.1.23".to_string()),
+      ..Config::default()
+    };
+
+    assert!(config.validate().is_err());
+  }
+
+  #[test]
+  fn rejects_network_address_with_zero_port() {
+    let config = Config {
+      network_address: Some("192.168.1.23:0".to_string()),
+      ..Config::default()
+    };
+
+    assert!(config.validate().is_err());
+  }
+
+  #[test]
+  fn effective_serial_prefers_explicit_serial_over_network_address() {
+    let mut config = Config {
+      network_address: Some("192.168.1.23:5555".to_string()),
+      ..Config::default()
+    };
+    config.scrcpy.serial = Some("usb-serial".to_string());
+
+    assert_eq!(config.effective_serial(), Some("usb-serial"));
+  }
+
+  #[test]
+  fn effective_serial_falls_back_to_network_address() {
+    let config = Config {
+      network_address: Some("192.168.1.23:5555".to_string()),
+      ..Config::default()
+    };
+
+    assert_eq!(config.effective_serial(), Some("192.168.1.23:5555"));
   }
 
   #[test]

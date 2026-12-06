@@ -136,6 +136,13 @@ impl Runtime {
                     pending_activation = None;
                     active = Some(start_android_focus().await?);
                     self.log_focus_change(FocusTarget::Android);
+                    // Home Android's cursor to the host-adjacent edge before
+                    // forwarding motion, so relative deltas start from a known
+                    // position instead of wherever the new UHID device landed.
+                    if let Some(session) = active.as_mut() {
+                      let (home_dx, home_dy) = session.pointer_mut().home();
+                      session.move_mouse(home_dx, home_dy)?;
+                    }
                     if let Some(session) = active.as_mut()
                       && self.handle_pointer_event(session, pointer_event)?
                     {
@@ -703,6 +710,36 @@ impl VirtualAndroidPointer {
       Edge::Bottom => self.y < self.release_pixels,
     }
   }
+
+  /// Park the entry axis on the host-adjacent edge and return the relative
+  /// delta that homes Android's real (relative UHID) cursor there.
+  ///
+  /// A freshly created UHID mouse device starts at an Android-chosen position
+  /// we can't observe, so forwarding relative motion from there overshoots.
+  /// Android clamps the pointer to the display, so an oversized delta lands it
+  /// exactly on the edge regardless of its start — a known origin motion can
+  /// continue from. The cross axis is left untouched (it does not affect
+  /// release-edge detection).
+  fn home(&mut self) -> (i32, i32) {
+    match self.edge {
+      Edge::Right => {
+        self.x = 0;
+        (-(self.bounds.width), 0)
+      }
+      Edge::Left => {
+        self.x = self.bounds.width - 1;
+        (self.bounds.width, 0)
+      }
+      Edge::Bottom => {
+        self.y = 0;
+        (0, -(self.bounds.height))
+      }
+      Edge::Top => {
+        self.y = self.bounds.height - 1;
+        (0, self.bounds.height)
+      }
+    }
+  }
 }
 
 fn discover_android_bounds(adb: &str, serial: Option<&str>) -> Result<VirtualAndroidBounds> {
@@ -1043,6 +1080,30 @@ mod tests {
   }
 
   #[test]
+  fn homes_pointer_to_host_adjacent_edge() {
+    let bounds = VirtualAndroidBounds {
+      width: 100,
+      height: 200,
+    };
+
+    let mut right = VirtualAndroidPointer::new(Edge::Right, bounds, 4);
+    assert_eq!(right.home(), (-100, 0));
+    assert_eq!(right.x, 0);
+
+    let mut left = VirtualAndroidPointer::new(Edge::Left, bounds, 4);
+    assert_eq!(left.home(), (100, 0));
+    assert_eq!(left.x, 99);
+
+    let mut bottom = VirtualAndroidPointer::new(Edge::Bottom, bounds, 4);
+    assert_eq!(bottom.home(), (0, -200));
+    assert_eq!(bottom.y, 0);
+
+    let mut top = VirtualAndroidPointer::new(Edge::Top, bounds, 4);
+    assert_eq!(top.home(), (0, 200));
+    assert_eq!(top.y, 199);
+  }
+
+  #[test]
   fn releases_from_android_right_edge_after_crossing_back_left() {
     let config = Config {
       android_edge: Edge::Right,
@@ -1234,7 +1295,9 @@ mod tests {
     assert_eq!(starts.get(), 1);
     assert_eq!(stops.get(), 1);
     assert_eq!(releases.get(), 1);
-    assert_eq!(*moves.borrow(), vec![(10, 0)]);
+    // The first forwarded move homes the cursor to the host-adjacent (left)
+    // edge; the second is the triggering motion continuing from there.
+    assert_eq!(*moves.borrow(), vec![(-100, 0), (10, 0)]);
   }
 
   #[tokio::test(flavor = "current_thread")]

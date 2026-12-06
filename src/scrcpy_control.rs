@@ -184,13 +184,12 @@ impl ScrcpyServerControl {
       .set_write_timeout(Some(Duration::from_secs(2)))
       .context("failed to configure control socket timeout")?;
 
-    let mut control = ScrcpyControl::new(stream);
-    control
-      .create_mouse()
-      .context("failed to create UHID mouse")?;
-    control
-      .create_keyboard()
-      .context("failed to create UHID keyboard")?;
+    // UHID keyboard/mouse devices are created per focus-cycle (see
+    // `create_devices`) so the Android cursor appears on focus and the
+    // soft-keyboard still works while the host retains focus. Keeping the
+    // server itself alive across cycles avoids the multi-second startup that
+    // otherwise lets edge motion accumulate and burst in on entry.
+    let control = ScrcpyControl::new(stream);
 
     Ok(Self {
       process,
@@ -419,6 +418,29 @@ pub(crate) fn adb_command(adb: &str, serial: Option<&str>) -> Command {
     command.args(["-s", serial]);
   }
   command
+}
+
+/// Connects adb to a device already reachable over the network (having been
+/// paired/enabled by the user beforehand). `adb connect` exits 0 even when it
+/// fails, so success is determined from its own status message.
+pub(crate) fn adb_connect(adb: &str, address: &str) -> Result<()> {
+  let output = Command::new(adb)
+    .args(["connect", address])
+    .output()
+    .with_context(|| format!("failed to execute {adb} connect {address}"))?;
+  ensure_success(output.status, "adb connect")?;
+
+  let message = String::from_utf8_lossy(&output.stdout);
+  let message = message.trim();
+  if !adb_connect_succeeded(message) {
+    bail!("adb connect {address} failed: {message}");
+  }
+
+  Ok(())
+}
+
+fn adb_connect_succeeded(message: &str) -> bool {
+  message.starts_with("connected to") || message.starts_with("already connected to")
 }
 
 fn scrcpy_bool_option(name: &str, enabled: bool) -> String {
@@ -737,6 +759,24 @@ mod tests {
     });
 
     assert!(preview.contains("power_on=true"));
+  }
+
+  #[test]
+  fn recognizes_successful_adb_connect_messages() {
+    assert!(adb_connect_succeeded("connected to 192.168.1.23:5555"));
+    assert!(adb_connect_succeeded(
+      "already connected to 192.168.1.23:5555"
+    ));
+  }
+
+  #[test]
+  fn rejects_failed_adb_connect_messages() {
+    assert!(!adb_connect_succeeded(
+      "failed to connect to '192.168.1.23:5555': Connection refused"
+    ));
+    assert!(!adb_connect_succeeded(
+      "unable to connect to 192.168.1.23:5555"
+    ));
   }
 
   #[cfg(unix)]
