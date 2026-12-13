@@ -2,14 +2,18 @@
   inputs,
   lib,
   ...
-}: {
+}: let
+  customLib = import (inputs.infra-nixCfg + "/lib/custom.nix") {inherit (inputs.nixpkgs) lib;};
+in {
   imports = [inputs.devshell.flakeModule];
 
   perSystem = {
     pkgs,
     config,
     ...
-  }: {
+  }: let
+    apm = pkgs.apm-cli or (customLib.mkApmBin pkgs);
+  in {
     devshells.default = {
       devshell = rec {
         name = "android-kvm";
@@ -18,15 +22,13 @@
           git-hooks.text = ''
             ${config.pre-commit.installationScript}
           '';
+          apm-init.text = customLib.mkApmInit pkgs apm;
         };
         packages =
           lib.attrsets.attrValues {
-            # apm-cli isn't in nixpkgs-26.05-darwin (x86_64-darwin);
-            # run the same PyPI release ephemerally via uv there.
-            apm-cli =
-              pkgs.apm-cli or (pkgs.writeShellScriptBin "apm" ''
-                exec ${pkgs.uv}/bin/uv tool run --from apm-cli apm "$@"
-              '');
+            # apm-cli isn't in nixpkgs-26.05-darwin (x86_64-darwin); mkApmBin runs
+            # the same PyPI release via uv there.
+            apm-cli = apm;
             inherit
               (pkgs)
               android-tools
