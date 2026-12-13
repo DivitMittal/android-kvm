@@ -48,5 +48,9 @@
         git-hooks.follows = "git-hooks";
       };
     };
+    infra-nixCfg = {
+      url = "github:DivitMittal/infra-nixCfg";
+      flake = false;
+    };
   };
 }
