@@ -27,7 +27,7 @@
           }
           {
             name = "Create Pull Request";
-            uses = "peter-evans/create-pull-request@v7";
+            uses = "peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1"; # v8.1.3
             "with" = {
               commit-message = "chore(deps): update Cargo dependencies";
               title = "chore(deps): update Cargo dependencies";
