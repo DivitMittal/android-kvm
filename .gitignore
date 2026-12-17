@@ -24,6 +24,7 @@ apm_modules/
 .claude/
 .opencode/
 .mcp.json
+opencode.json
 AGENTS.md
 CLAUDE.md
 GEMINI.md
