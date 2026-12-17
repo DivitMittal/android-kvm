@@ -46,6 +46,7 @@
 - [Home Manager](#home-manager)
 - [Platform Support](#platform-support)
 - [Development](#development)
+- [For AI Agents](#for-ai-agents)
 
 ---
 
@@ -224,6 +225,10 @@ nix flake check
 ```
 
 The flake uses the same default Linux/Darwin system set as lan-mouse: `x86_64-linux`, `aarch64-linux`, `x86_64-darwin`, and `aarch64-darwin`.
+
+## For AI Agents
+
+Context files (`AGENTS.md`, `CLAUDE.md`) are generated — not committed. Entering the dev shell (direnv or `nix develop`) runs `apm install` and `apm compile` for you; otherwise run `apm compile` before exploring the repo to get directory-level guidance.
 
 <div align="right">
 
