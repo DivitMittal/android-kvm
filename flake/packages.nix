@@ -11,8 +11,8 @@
       cargoLock = {
         lockFile = ../Cargo.lock;
         outputHashes = {
-          "input-capture-0.4.0" = "sha256-zCFYzIGWm5ShL/dO/SxwyHCCDerWveLiWpoeGDWKLi4=";
-          "input-event-0.4.0" = "sha256-zCFYzIGWm5ShL/dO/SxwyHCCDerWveLiWpoeGDWKLi4=";
+          "input-capture-0.4.0" = "sha256-/jaNgpPnY1yLeQYIgC2iLlwiFCDQ3CyIj5EFVeRqq7E=";
+          "input-event-0.4.0" = "sha256-/jaNgpPnY1yLeQYIgC2iLlwiFCDQ3CyIj5EFVeRqq7E=";
         };
       };
       nativeBuildInputs = [pkgs.pkg-config];

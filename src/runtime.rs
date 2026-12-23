@@ -1,5 +1,6 @@
 use std::future::Future;
 use std::process::{Child, Command};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
@@ -59,7 +60,7 @@ impl Runtime {
   }
 
   async fn run_async(&self) -> Result<()> {
-    let mut capture = InputCapture::new(None)
+    let mut capture = InputCapture::new(None, Arc::new(Mutex::new(None)))
       .await
       .context("failed to create lan-mouse input capture backend")?;
     capture
