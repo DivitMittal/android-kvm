@@ -43,7 +43,7 @@
 
 An edge-triggered software KVM that treats an Android device as an adjacent
 display. Host input is captured at the compositor or OS layer and injected as
-virtual HID devices over ADB, with no app installed on the device. It keeps
+virtual HID devices over [ADB](https://developer.android.com/tools/adb), with no app installed on the device. It keeps
 [lan-mouse](https://github.com/feschber/lan-mouse)'s interaction model and
 replaces the peer with [scrcpy](https://github.com/Genymobile/scrcpy)'s control
 channel.
@@ -60,7 +60,7 @@ flowchart LR
   aud["audio-only scrcpy"] -. "optional" .-> host
 ```
 
-- **Direct protocol implementation.** The daemon starts the scrcpy server itself, owns the control socket, and serialises UHID create, input and destroy messages with its own report descriptors.
+- **Direct protocol implementation.** The daemon starts the scrcpy server itself, owns the control socket, and serialises [UHID](https://docs.kernel.org/hid/uhid.html) create, input and destroy messages with its own report descriptors.
 - **Dead reckoning.** Android does not report its pointer position, so a bounded virtual pointer tracks it for return-edge detection.
 - **Split audio.** Playback uses a second, control-less process, so it cannot contend for input.
 
@@ -78,7 +78,7 @@ and device backends.
 
 | Host | Capture backend | Packaging |
 | --- | --- | --- |
-| Linux, Wayland | Layer shell or the input-capture portal | Nix |
+| Linux, Wayland | Layer shell or the [input-capture portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.InputCapture.html) | Nix |
 | Linux, X11 | X11 | Nix |
 | macOS | Native, needs Accessibility and Input Monitoring | Nix, Intel and Apple Silicon |
 | Windows | Native | Cargo only |
@@ -91,7 +91,7 @@ nix run github:DivitMittal/android-kvm -- daemon --dry-run   # preview, no captu
 nix run github:DivitMittal/android-kvm -- daemon
 ```
 
-The flake exports a package and a Home Manager module. Options are listed in the
+The flake exports a package and a [Home Manager](https://github.com/nix-community/home-manager) module. Options are listed in the
 [configuration reference](https://github.com/DivitMittal/android-kvm/wiki/Configuration).
 
 ## Constraints
